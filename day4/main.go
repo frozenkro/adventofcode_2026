@@ -69,6 +69,13 @@ func getInput() ([]string, error) {
 	return mtx, nil
 }
 
+func flatten(data []string) string {
+	res := ""
+	for _, v := range data {
+		res = res + v
+	}
+	return res
+}
 
 func main() {
 
@@ -78,12 +85,23 @@ func main() {
 	}
 
 	total := 0
-	for _, v := range data {
-		res, err := findShortestPat(v)
+
+	// part 2
+	if len(os.Args) > 1 && os.Args[1] == "2" {
+		flat := flatten(data)
+		res, err := findShortestPat(flat)
 		if err != nil {
 			panic(fmt.Sprintf("Parsing error: %v", err.Error()) )
 		}
 		total += res
+	} else {
+		for _, v := range data {
+			res, err := findShortestPat(v)
+			if err != nil {
+				panic(fmt.Sprintf("Parsing error: %v", err.Error()) )
+			}
+			total += res
+		}
 	}
 
 	fmt.Printf("Result: %v\n", total)
