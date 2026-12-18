@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -19,15 +21,34 @@ type state struct {
 }
 
 func getData() []string {
-	return []string{
-		"7-8",
-		"6-9,8",
-		"1-4,6",
-		"5-7,6,2",
-		"9-2,4",
-		"3-1",
-		"8-3",
+	// return []string{
+	// 	"7-8",
+	// 	"6-9,8",
+	// 	"1-4,6",
+	// 	"5-7,6,2",
+	// 	"9-2,4",
+	// 	"3-1",
+	// 	"8-3",
+	// }
+
+	f, err := os.Open("input")
+	if err != nil {
+		panic("file read err")
 	}
+	defer f.Close()
+	
+	s := bufio.NewScanner(f)
+	err = s.Err()
+	if err != nil {
+		panic(err.Error())
+	}
+
+	res := []string{}
+	for s.Scan() {
+		res = append(res, s.Text())
+	}
+
+	return res
 }
 
 func (n *node) addConn(id int) {
