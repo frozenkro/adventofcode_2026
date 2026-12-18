@@ -105,6 +105,9 @@ func (s *state) mapNextInner(isAtEnd bool) error {
 	current := s.grid[s.y][s.x]
 	for _, c1 := range current.conns {
 		cNode := s.nodes[c1]
+		if cNode.mapped {
+			continue
+		}
 
 		if isAtEnd {
 			if len(cNode.conns) == 2 {
@@ -120,10 +123,11 @@ func (s *state) mapNextInner(isAtEnd bool) error {
 		// will fail if isAtEnd
 		diagnode := s.grid[s.y-1][s.x+1]
 		for _, c2 := range diagnode.conns {
-			if c1 == c2 {
+			if c1 == c2 && !s.nodes[c2].mapped {
 				s.grid[s.y] = append(s.grid[s.y], cNode)
 				cNode.mapped = true
 				s.x++
+				return nil
 			}
 		}
 	}
@@ -164,7 +168,7 @@ func main() {
 	}
 
 	// record middle x coord
-	midx := s.x/2 + 1
+	midx := s.x/2 // don't add 1 here
 	s.x = 0
 
 	// then find other edge until corner
@@ -179,15 +183,15 @@ func main() {
 	}
 
 	// record middle y coord
-	midy := s.y/2 + 1
+	midy := s.y/2
 	s.y = 1 // set to 1 to start recording row 1 next
 
 	width := len(s.grid[0])
-	for iy := 0; iy < midy; iy++ {
+	for iy := 0; iy < midy-1; iy++ {
 
 		// fill out each row, using prev mapped diagonal nodes to find common links as you cross the row
+		s.x = 0
 		for ix := 1; ix < width-1; ix++ {
-			s.x = 1 // already have left edge
 
 			err = s.mapNextInner(false)
 			if err != nil {
@@ -199,7 +203,7 @@ func main() {
 			panic(err.Error())
 		}
 	}
-	for ix := 0; ix <= midx; ix++ {
+	for ix := 0; ix < midx; ix++ {
 		err = s.mapNextInner(false)
 		if err != nil {
 			panic(err.Error())
