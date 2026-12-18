@@ -9,7 +9,14 @@ import (
 )
 
 type state struct {
+	results map[int]bool
+	buttons []button
+	total int
+}
+
+type treenode struct {
 	val int
+	nodes []*treenode
 }
 
 type buttonType int
@@ -28,49 +35,50 @@ type button struct {
 	kind buttonType
 }
 
-func (s *state) append(input int) {
-	s.val = s.val * 10 + input
+func appendv(val, input int) int {
+	return val * 10 + input
 }
 
-func (s *state) mult(input int) {
-	s.val *= input
+func mult(val, input int) int {
+	return val * input
 }
 
-func (s *state) divide(input int) {
-	s.val /= input
+func divide(val, input int) int {
+	return val / input
 }
 
-func (s *state) replace(old int, new int) {
+func replace(val, old, new int) int {
 	so := strconv.Itoa(old)
 	sn := strconv.Itoa(new)
-	sv := strconv.Itoa(s.val)
+	sv := strconv.Itoa(val)
 	
 	res := strings.ReplaceAll(sv, so, sn)
 	sres, err := strconv.Atoi(res)
 	if err != nil {
+		fmt.Printf("idfk res: %v, sres: %v", res, sres)
 		panic(0)
 	}
 
-	s.val = sres
+	return sres
 }
 
-func (s *state) octal() {
+func octal(val int) int {
 	run := 0
-	s.octal_recurse(s.val, &run)
-	s.val = run
+	octal_recurse(val, &run)
+	return run
 }
 
-func (s *state) octal_recurse(prev_quot int, running *int) {
+func octal_recurse(prev_quot int, running *int) {
 	quot := prev_quot / 8
 	if quot != 0 {
-		s.octal_recurse(quot, running)
+		octal_recurse(quot, running)
 	}
 	*running *= 10
 	*running += prev_quot % 8
 }
 
-func (s *state) backspace() {
-	s.val /= 10
+func backspace(val int) int {
+	return val / 10
 }
 
 // Extremely fragile but we know the inputs are good
@@ -101,7 +109,8 @@ func initBtn(input string) button {
 		b.kind = BSP
 		return b
 	} 
-	for i, v := range []rune(seq) {
+
+	for i, v := range seq {
 		if v == '>' && seq[i-1] == '-' {
 			b.kind = RPL
 			b.val, _ = strconv.Atoi(seq[:i-1])
@@ -137,49 +146,54 @@ func getData() []string {
 	return res
 }
 
-func (s *state) execute(cmds []button) {
-	for _, b := range cmds {
-		switch b.kind {
+func (n *treenode) execute(cmd button) int {
+		switch cmd.kind {
 		case APP:
-			s.append(b.val)
+			return appendv(n.val, cmd.val)
 		case MLT:
-			s.mult(b.val)
+			return mult(n.val, cmd.val)
 		case DIV:
-			s.divide(b.val)
+			return divide(n.val, cmd.val)
 		case RPL:
-			s.replace(b.val, b.val2)
+			return replace(n.val, cmd.val, cmd.val2)
 		case OCT:
-			s.octal()
+			return octal(n.val)
 		case BSP:
-			s.backspace()
+			return backspace(n.val)
 		}
-	}
+		return 0
 }
 
-func appendSequences(first button, all []button, seqs *[][]button) {
-	*seqs = append(*seqs, []button{first})
+func (s *state) search(n *treenode) {
+	addedResult := false
+	
+	for _, btn := range s.buttons {
+		result := n.execute(btn) 
 
-	for _, b := range all {
-		*seqs = append(*seqs, []button{first, b})
-
-		// O(n^3) hell yeah borther
-		for _, b2 := range all {
-			*seqs = append(*seqs, []button{first, b, b2})
+		if s.addResult(result) {
+			addedResult = true
+			newNode := treenode{val: result}
+			n.nodes = append(n.nodes, &newNode)
 		}
 	}
+	if !addedResult {
+		return
+	}
+
+	for _, node := range n.nodes {
+		s.search(node)
+	}
+	return
 }
 
-func getAllSequences(buttons []button) [][]button {
-	result := [][]button{}
-	// can only start with append or replace,
-	// others just always keep the initial 0
-	for _, b := range buttons {
-		if b.kind == APP || b.kind == RPL {
-			appendSequences(b, buttons, &result)
-		}
+// returns true if value was new and adds to results/total
+func (s *state) addResult(val int) bool {
+	if val <= 9999 && !s.results[val] {
+		s.results[val] = true
+		s.total += val
+		return true
 	}
-
-	return result
+	return false
 }
 
 func main() {
@@ -188,32 +202,14 @@ func main() {
 	for _, t := range d {
 		btns = append(btns, initBtn(t))
 	}
-	fmt.Printf("data: %v\n", d)
 
-	sqs := getAllSequences(btns)
-
-	results := []int{}
-	for _, v := range sqs {
-		s := state{}
-		s.execute(v)
-		
-		dupe := false
-		for _, r := range results {
-			if r == s.val {
-				dupe = true
-				break
-			}
-		}
-		if !dupe {
-			results = append(results, s.val)
-		}
-
+	root := treenode{}
+	m := map[int]bool{}
+	s := state{
+		buttons: btns,
+		results: m,
 	}
+	s.search(&root) 
 
-	fmt.Printf("Results: %v\n", results)
-	total := 0
-	for _, r := range results {
-		total += r
-	}
-	fmt.Printf("Sum: %v\n", total)
+	fmt.Printf("Total: %v\n", s.total)
 }
